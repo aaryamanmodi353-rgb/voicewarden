@@ -1,0 +1,32 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --ink: 20 52 50;
+  --muted: 70 97 95;
+  --panel: 255 255 255;
+  --line: 215 229 226;
+  --base: 232 242 239;
+  --glass: 255 255 255;
+  --glass-alpha: 1;
+  --glass-border: 215 229 226;
+  --glass-border-alpha: 0.92;
+  --shadow-glass: 0 3px 12px rgb(21 61 54 / 0.07);
+  --focus: 37 104 95;
+  --surface-strong: 255 255 255;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: 235 240 252;
+  --muted: 145 157 181;
+  --panel: 19 25 43;
+  --line: 126 145 181;
+  --base: 7 11 20;
+  --glass: 255 255 255;
+  --glass-alpha: 0.06;
+  --glass-border: 255 255 255;
+  --glass-border-alpha: 0.12;
+  --shadow-glass: 0 8px 32px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --focus: 96 165 250;
+  --surface-strong: 16 22 37;
+}

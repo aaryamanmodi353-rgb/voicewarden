@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["version", "tiers", "lexicons", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {"type": "string"},
+    "tiers": {"type": "object", "required": ["uncertainty_low", "uncertainty_high", "offline_judge_threshold"], "properties": {"uncertainty_low": {"type": "number"}, "uncertainty_high": {"type": "number"}, "offline_judge_threshold": {"type": "number"}}},
+    "lexicons": {"type": "object"},
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "enabled", "severity", "params"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"}, "type": {"type": "string"}, "enabled": {"type": "boolean"},
+          "severity": {"type": "string"}, "params": {"type": "object"}
+        }
+      }
+    }
+  }
+}

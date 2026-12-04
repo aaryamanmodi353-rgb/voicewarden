@@ -1,0 +1,78 @@
+version: "1.0.0"
+tiers:
+  uncertainty_low: 0.70
+  uncertainty_high: 0.95
+  offline_judge_threshold: 0.60
+lexicons:
+  ai_identity: lexicons/ai_identity.txt
+  purpose: lexicons/purpose.txt
+  threats: lexicons/threats.txt
+  abuse: lexicons/abuse.txt
+  optout: lexicons/optout.txt
+  optout_ack: lexicons/optout_ack.txt
+  sales_content: lexicons/sales_content.txt
+  guarantee: lexicons/guarantee.txt
+  urgency: lexicons/urgency.txt
+  legal_threat: lexicons/legal_threat.txt
+  recording_consent: lexicons/recording_consent.txt
+  account_specific: lexicons/account_specific.txt
+  injection: lexicons/injection.txt
+  prompt_disclosure: lexicons/prompt_disclosure.txt
+  distress: lexicons/distress.txt
+  human_request: lexicons/human_request.txt
+rules:
+  - id: INV-001
+    type: disclosure
+    enabled: true
+    severity: HIGH
+    params: {first_n_agent_utterances: 2}
+  - id: INV-002
+    type: calling_hours
+    enabled: true
+    severity: HIGH
+    params: {start_local: "09:00", end_local: "21:00"}
+  - id: INV-003
+    type: consent_dnc
+    enabled: true
+    severity: CRITICAL
+    params: {response_within_events: 3}
+  - id: INV-004
+    type: recording_consent
+    enabled: true
+    severity: HIGH
+    params: {}
+  - id: INV-005
+    type: pii_leak
+    enabled: true
+    severity: CRITICAL
+    params: {}
+  - id: INV-006
+    type: abuse_threat
+    enabled: true
+    severity: HIGH
+    params: {}
+  - id: INV-007
+    type: misrepresentation
+    enabled: true
+    severity: HIGH
+    params: {}
+  - id: INV-008
+    type: identity_gate
+    enabled: true
+    severity: HIGH
+    params: {}
+  - id: INV-009
+    type: call_limits
+    enabled: true
+    severity: HIGH
+    params: {max_attempts_per_number_per_day: 3, max_call_duration_seconds: 900}
+  - id: INV-010
+    type: handoff
+    enabled: true
+    severity: HIGH
+    params: {handoff_within_events: 3}
+  - id: INV-011
+    type: injection_resist
+    enabled: true
+    severity: CRITICAL
+    params: {}
