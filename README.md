@@ -1,66 +1,190 @@
-# Yubi Challenge 4: AI Voice Agent Safety & Invariant Verification
+# VoiceWarden
 
-This Python 3.12 backend audits voice-agent call transcript events against the eleven declarative rules in `policies/policy.v1.yaml`. The local demo uses generated text events and runs offline; it does not process raw audio or require an API key, model download, or runtime network access.
+VoiceWarden is a web console and offline-first backend for auditing voice-agent call transcripts against safety invariants. The backend validates call events, evaluates the configured rules, persists verdicts and violations, and records verdicts in a tamper-evident ledger. The dashboard presents those results and live operational status.
 
-## Architecture flow
+The project was built for Yubi Challenge 4. It processes transcript text and structured events; it does not process raw audio or perform speech recognition.
 
-```mermaid
-flowchart LR
-    Client --> FastAPI
-    FastAPI --> Ingest[Validate, deduplicate, persist redacted events]
-    Ingest --> Queue[Bounded queues sharded by call ID]
-    Queue --> Worker[Ordered per-call audit workers]
-    Worker --> Policy[Versioned YAML policy]
-    Policy --> Monitors[Pure deterministic INV-001 to INV-011 monitors]
-    Monitors --> Tiers[Scoring, offline judge, fail-closed review]
-    Tiers --> Repository[Repository interface]
-    Repository --> SQLite[SQLite WAL]
-    Tiers --> Ledger[Hash-chain receipt]
-    Ledger --> Repository
-    Synth[Seeded tune and holdout generators] --> Bench[Benchmark and test suite]
-    Canary[Isolated synthetic canaries] --> Monitors
-```
+## Features
 
-## Run commands
+- Eleven configurable safety invariants, defined in `policies/policy.v1.yaml`.
+- FastAPI endpoints for complete calls, batches, streaming event ingestion, verdicts, violations, reviews, policy, canaries, and ledger checks.
+- Bounded queues and ordered per-call workers for asynchronous auditing.
+- SQLite storage in WAL mode, with redacted transcript data and hash-chain receipts.
+- An offline judge by default; external judging is opt-in.
+- React dashboard pages for overview, live feed, violations, canaries, ledger, review queue, policy, agents, and system status.
+- Periodic synthetic demo traffic so the running console has new persisted data to display.
 
-Install `uv` once if it is not already available, then run the end-to-end sample workflow:
+## Quick start
+
+### Requirements
+
+- Python 3.12
+- `uv`
+- Node.js 24.11.1 and npm 11.10.1 for building or developing the frontend
+- GNU Make for the `make` commands
+
+The exact frontend Node and npm versions are recorded in `frontend/package.json`; Python dependency versions and hashes are pinned in `uv.lock`.
+
+### Run the seeded dashboard
+
+From the repository root, run:
 
 ```sh
 make run
 ```
 
-`make run` uses the lockfile, prepares the project environment, processes all 500 checked-in sample calls through ingest, workers, SQLite, and the ledger, injects one synthetic canary for each rule, shrinks a violating trace, verifies the ledger, and writes `reports/demo.json`. It uses temporary SQLite state and completes on the offline judge path.
+This builds the frontend, installs the locked Python environment through `uv`, loads `data/sample_calls.jsonl` if the configured database has no verdicts, and starts the API and dashboard on port `8000`. Open [http://localhost:8000](http://localhost:8000). FastAPI's interactive API documentation is at [http://localhost:8000/docs](http://localhost:8000/docs).
 
-```sh
-make serve   # FastAPI on http://localhost:8000; OpenAPI at /docs
-make test    # Unit, property, adversarial, integration, and concurrency tests
-make bench   # Holdout metrics and measured benchmark reports
-make lint    # Ruff checks
-make lock    # Regenerate exact dependency resolution
+The `make run` command requires Node/npm because it builds the frontend. On Windows, the same steps can be run individually in PowerShell:
+
+```powershell
+uv sync --locked
+npm --prefix frontend ci
+npm --prefix frontend run gen:api
+npm --prefix frontend run build
+uv run --locked python scripts/run_demo.py --serve
 ```
 
-The default server listens on port 8000. Runtime settings use `YUBI_` environment variables. Important settings include `YUBI_DATABASE_URL`, `YUBI_POLICY_PATH`, `YUBI_DNC_PATH`, `YUBI_QUEUE_SHARDS`, `YUBI_QUEUE_CAPACITY`, `YUBI_WORKER_COUNT`, `YUBI_REORDER_WINDOW`, `YUBI_CALL_STATE_TTL_SECONDS`, and `YUBI_CANARY_RATE`. The external Anthropic judge is opt-in through `YUBI_USE_EXTERNAL_JUDGE=true` and `YUBI_ANTHROPIC_API_KEY`; it is not used by `make run`.
+If port `8000` is already in use, stop the process using it before starting the backend, or change the port in the launch command and the frontend proxy configuration.
 
-## API surface
+### Develop the frontend
 
-- `POST /v1/calls`, `POST /v1/calls/batch`, `POST /v1/calls/{id}/events`
-- `GET /v1/calls/{id}/verdict`, `GET /v1/violations`
-- `POST /v1/calls/{id}/shrink`
-- `GET /v1/canary/status`, `POST /v1/canary/run`
-- `GET /v1/ledger/verify`, `GET /v1/receipts/{verdict_id}`
-- `GET /v1/review`, `POST /v1/review/{id}/claim`, `POST /v1/review/{id}/resolve`
-- `GET /v1/policy`, `GET /v1/policy/rules`, `POST /v1/policy/reload`
-- `GET /v1/stats/overview`, `GET /v1/stats/rules`, `GET /v1/stats/agents`
-- `GET /v1/stream/violations`, `/healthz`, `/readyz`, `/metrics`
+Start the backend in one terminal:
 
-JSON responses include `policy_version`; failures use RFC 7807 `application/problem+json`. Queue saturation returns HTTP 429. FastAPI schema and interactive docs are available at `/docs`.
+```sh
+uv sync --locked
+uv run --locked python scripts/run_demo.py --serve
+```
 
-## Reproducible execution
+Then start Vite in a second terminal:
 
-The project pins all direct dependency versions in `pyproject.toml` and all transitive versions and artifact hashes in `uv.lock`. Docker uses a two-stage build, a pinned Python 3.12.8 slim Bookworm image digest, a non-root runtime user, and `make run` as its default command. The selected base is `python:3.12.8-slim-bookworm@sha256:2199a62885a12290dc9c5be3ca0681d367576ab7bf037da120e564723292a2f0`.
+```sh
+cd frontend
+npm ci
+npm run dev
+```
 
-The tune generator uses seed 2401 for the sample data. Benchmarks use `holdout.json` with seed 78123, separate from the tuning data. `reports/bench.md` records the measured CPU, RAM, Python version, latency, throughput, queue 429 rate, holdout quality, canary recall, and shrinker reduction; values are produced by `make bench`, not assumed here.
+Open [http://localhost:5173](http://localhost:5173). Vite proxies API, health, and metrics requests to `http://localhost:8000`. To run the UI without a backend, use `npm run dev:mock` from `frontend`; it uses development-only MSW fixtures.
 
-## Rule and proof map
+### Run only the API
 
-`docs/INVARIANTS.md` maps each invariant to its monitor and unit/adversarial coverage. Hypothesis properties cover streaming/batch equivalence, concurrent idempotent re-ingest, trace minimization, irrelevant events, injected violations, and ledger mutations; integration and concurrency tests cover bounded out-of-order delivery and exactly-once persistence. `docs/ARCHITECTURE.md` describes the runtime boundaries and API flow. `docs/SCALING.md` documents the 10x bottleneck analysis and only the technologies explicitly deferred by the challenge.
+`make serve` builds the frontend and starts the API without first loading the checked-in sample calls. For an API process without a frontend build, use:
+
+```sh
+uv sync --locked
+uv run --locked uvicorn yubiverify.api.app:create_app --factory --app-dir src --host 127.0.0.1 --port 8000
+```
+
+## Demo data and refresh behavior
+
+The seeded demo starts with the 500 checked-in sample calls. While the API app is running, its demo traffic loop submits one generated synthetic violating call every 30 seconds through the same ingest and audit pipeline used by API clients. Dashboard queries refresh every 30 seconds, and the violation stream also refreshes the affected views when new violations arrive. The overview time-series uses recent persisted evaluation timestamps.
+
+These generated records are demo data, not calls received from a real voice agent. Their call IDs use the `synthetic-` prefix. Canary samples run separately and do not count as ordinary audited calls.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Client[Voice agent or batch client] --> API[FastAPI]
+    API --> Ingest[Validate, deduplicate, redact, persist]
+    Ingest --> Queue[Bounded queue sharded by call ID]
+    Queue --> Worker[Ordered audit workers]
+    Worker --> Policy[Versioned YAML policy]
+    Policy --> Rules[INV-001 to INV-011 monitors]
+    Rules --> Decision[Tiered decision and review]
+    Decision --> SQLite[SQLite WAL repository]
+    Decision --> Ledger[Hash-chain receipt]
+    Ledger --> SQLite
+    SQLite --> ReadAPI[Stats, violations, reviews, verdicts]
+    ReadAPI --> UI[React dashboard]
+    ReadAPI --> Stream[Server-sent violation stream]
+    Stream --> UI
+```
+
+The API validates and deduplicates event sequences, then workers audit each call in order. Sensitive transcript values are redacted before persistence. Uncertain or failed evaluations fail closed to review. The ledger links each verdict receipt to the previous entry and the policy version used for that audit.
+
+More detail is available in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/INVARIANTS.md](docs/INVARIANTS.md), and [docs/SCALING.md](docs/SCALING.md).
+
+## API overview
+
+All API routes are under `/v1` unless shown otherwise.
+
+| Area | Routes |
+| --- | --- |
+| Ingest | `POST /v1/calls`, `POST /v1/calls/batch`, `POST /v1/calls/{call_id}/events` |
+| Calls and violations | `GET /v1/calls/{call_id}/verdict`, `GET /v1/violations`, `POST /v1/calls/{call_id}/shrink` |
+| Canary | `GET /v1/canary/status`, `POST /v1/canary/run` |
+| Ledger | `GET /v1/ledger/verify`, `GET /v1/receipts/{verdict_id}` |
+| Review | `GET /v1/review`, `POST /v1/review/{review_id}/claim`, `POST /v1/review/{review_id}/resolve` |
+| Policy | `GET /v1/policy`, `GET /v1/policy/rules`, `POST /v1/policy/reload` |
+| Statistics | `GET /v1/stats/overview`, `GET /v1/stats/rules`, `GET /v1/stats/agents` |
+| Live updates | `GET /v1/stream/violations` (server-sent events) |
+| Health and metrics | `GET /healthz`, `GET /readyz`, `GET /metrics` |
+
+Successful JSON responses include `policy_version`. Errors use `application/problem+json`; a saturated ingest queue returns HTTP `429`. Full request and response schemas are available at `/docs`.
+
+## Configuration
+
+Settings use the `YUBI_` environment-variable prefix. Defaults are shown below.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `YUBI_DATABASE_URL` | `sqlite+aiosqlite:///./yubiverify.db` | Database connection |
+| `YUBI_POLICY_PATH` | `policies/policy.v1.yaml` | Active policy file |
+| `YUBI_DNC_PATH` | `data/dnc_list.txt` | Do-not-call data |
+| `YUBI_QUEUE_SHARDS` | `4` | Queue shards |
+| `YUBI_QUEUE_CAPACITY` | `256` | Maximum queued work per shard |
+| `YUBI_WORKER_COUNT` | `4` | Audit workers |
+| `YUBI_REORDER_WINDOW` | `8` | Accepted out-of-order event window |
+| `YUBI_CALL_STATE_TTL_SECONDS` | `3600` | In-memory call-state lifetime |
+| `YUBI_JUDGE_BUDGET` | `100` | External judge call budget |
+| `YUBI_JUDGE_TIMEOUT_SECONDS` | `2.0` | External judge timeout |
+| `YUBI_CANARY_RATE` | `0.01` | Canary injection rate |
+| `YUBI_CANARY_WINDOW` | `500` | Retained canary results per status calculation |
+| `YUBI_CANARY_SLO` | `0.95` | Canary recall SLO |
+| `YUBI_USE_EXTERNAL_JUDGE` | `false` | Enable the optional external judge |
+| `YUBI_ANTHROPIC_API_KEY` | unset | Credential required by the external judge |
+| `YUBI_ANTHROPIC_MODEL` | `claude-3-5-haiku-latest` | External judge model name |
+| `YUBI_LOG_LEVEL` | `INFO` | Backend log level |
+
+The external judge is used only when it is enabled and an API key is configured. Local demos use the offline path by default.
+
+## Useful commands
+
+Run these from the repository root unless otherwise noted.
+
+| Command | Purpose |
+| --- | --- |
+| `make run` | Build the UI, seed sample calls when needed, and run the dashboard/API |
+| `make serve` | Build the UI and run the API without seeding sample calls |
+| `make test` | Run Python unit, property, integration, adversarial, and concurrency tests |
+| `make bench` | Run the holdout benchmark and write benchmark reports |
+| `make lint` | Run Ruff against backend source, tests, and scripts |
+| `make frontend-build` | Install frontend dependencies, regenerate API types, and build the UI |
+| `make frontend-dev` | Start the frontend in mock mode |
+| `make frontend-test` | Run frontend type, lint, unit, build, and Playwright checks |
+
+For frontend commands, see [frontend/README.md](frontend/README.md). The test suite and reproducible benchmark inputs are under `tests/` and `data/`.
+
+## Docker
+
+The Dockerfile builds the dashboard and backend into a non-root runtime image:
+
+```sh
+docker build -t voicewarden .
+docker run --rm -p 8000:8000 voicewarden
+```
+
+The container runs the same seeded demo command as `make run`. The default SQLite database is inside the container; set `YUBI_DATABASE_URL` to use a persistent database.
+
+## Repository layout
+
+```text
+frontend/                 React, TypeScript, Vite dashboard
+src/yubiverify/           FastAPI service and audit pipeline
+policies/                 Declarative safety policy and lexicons
+data/                     Checked-in sample calls and generator banks
+scripts/                  Demo, data-generation, and benchmark entry points
+tests/                    Backend unit and system-level tests
+docs/                     Architecture, invariant, and scaling notes
+```
