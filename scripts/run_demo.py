@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import os
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -134,7 +135,8 @@ async def seed_and_serve() -> None:
                 for call in calls[start : start + 100]:
                     await app.state.services.ingest.submit_call(call)
                 await app.state.services.queue.join()
-    config = uvicorn.Config(app, host="0.0.0.0", port=8000, log_level=settings.log_level.lower())
+    port = int(os.environ.get("PORT", "8000"))
+    config = uvicorn.Config(app, host="0.0.0.0", port=port, log_level=settings.log_level.lower())
     await uvicorn.Server(config).serve()
 
 
