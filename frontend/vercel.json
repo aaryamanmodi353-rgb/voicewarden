@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/v1/:path*",
+      "destination": "https://voicewarden.onrender.com/v1/:path*"
+    },
+    {
+      "source": "/healthz",
+      "destination": "https://voicewarden.onrender.com/healthz"
+    },
+    {
+      "source": "/readyz",
+      "destination": "https://voicewarden.onrender.com/readyz"
+    },
+    {
+      "source": "/metrics",
+      "destination": "https://voicewarden.onrender.com/metrics"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
