@@ -1,10 +1,10 @@
-# VoiceWarden
+# 🛡️ VoiceWarden
 
 VoiceWarden is a web console and offline-first backend for auditing voice-agent call transcripts against safety invariants. The backend validates call events, evaluates the configured rules, persists verdicts and violations, and records verdicts in a tamper-evident ledger. The dashboard presents those results and live operational status.
 
 The project was built for Yubi Challenge 4. It processes transcript text and structured events; it does not process raw audio or perform speech recognition.
 
-## Features
+## ✨ Features
 
 - Eleven configurable safety invariants, defined in `policies/policy.v1.yaml`.
 - FastAPI endpoints for complete calls, batches, streaming event ingestion, verdicts, violations, reviews, policy, canaries, and ledger checks.
@@ -14,9 +14,9 @@ The project was built for Yubi Challenge 4. It processes transcript text and str
 - React dashboard pages for overview, live feed, violations, canaries, ledger, review queue, policy, agents, and system status.
 - Periodic synthetic demo traffic so the running console has new persisted data to display.
 
-## Quick start
+## 🚀 Quick start
 
-### Requirements
+### 🧰 Requirements
 
 - Python 3.12
 - `uv`
@@ -25,7 +25,7 @@ The project was built for Yubi Challenge 4. It processes transcript text and str
 
 The exact frontend Node and npm versions are recorded in `frontend/package.json`; Python dependency versions and hashes are pinned in `uv.lock`.
 
-### Run the seeded dashboard
+### ▶️ Run the seeded dashboard
 
 From the repository root, run:
 
@@ -47,7 +47,7 @@ uv run --locked python scripts/run_demo.py --serve
 
 If port `8000` is already in use, stop the process using it before starting the backend, or change the port in the launch command and the frontend proxy configuration.
 
-### Develop the frontend
+### 💻 Develop the frontend
 
 Start the backend in one terminal:
 
@@ -66,7 +66,7 @@ npm run dev
 
 Open [http://localhost:5173](http://localhost:5173). Vite proxies API, health, and metrics requests to `http://localhost:8000`. To run the UI without a backend, use `npm run dev:mock` from `frontend`; it uses development-only MSW fixtures.
 
-### Run only the API
+### 🔌 Run only the API
 
 `make serve` builds the frontend and starts the API without first loading the checked-in sample calls. For an API process without a frontend build, use:
 
@@ -75,13 +75,13 @@ uv sync --locked
 uv run --locked uvicorn yubiverify.api.app:create_app --factory --app-dir src --host 127.0.0.1 --port 8000
 ```
 
-## Demo data and refresh behavior
+## 📊 Demo data and refresh behavior
 
 The seeded demo starts with the 500 checked-in sample calls. While the API app is running, its demo traffic loop submits one generated synthetic violating call every 30 seconds through the same ingest and audit pipeline used by API clients. Dashboard queries refresh every 30 seconds, and the violation stream also refreshes the affected views when new violations arrive. The overview time-series uses recent persisted evaluation timestamps.
 
 These generated records are demo data, not calls received from a real voice agent. Their call IDs use the `synthetic-` prefix. Canary samples run separately and do not count as ordinary audited calls.
 
-## Architecture
+## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
@@ -105,7 +105,7 @@ The API validates and deduplicates event sequences, then workers audit each call
 
 More detail is available in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/INVARIANTS.md](docs/INVARIANTS.md), and [docs/SCALING.md](docs/SCALING.md).
 
-## API overview
+## 🔌 API overview
 
 All API routes are under `/v1` unless shown otherwise.
 
@@ -123,7 +123,7 @@ All API routes are under `/v1` unless shown otherwise.
 
 Successful JSON responses include `policy_version`. Errors use `application/problem+json`; a saturated ingest queue returns HTTP `429`. Full request and response schemas are available at `/docs`.
 
-## Configuration
+## ⚙️ Configuration
 
 Settings use the `YUBI_` environment-variable prefix. Defaults are shown below.
 
@@ -149,7 +149,7 @@ Settings use the `YUBI_` environment-variable prefix. Defaults are shown below.
 
 The external judge is used only when it is enabled and an API key is configured. Local demos use the offline path by default.
 
-## Useful commands
+## 🧪 Useful commands
 
 Run these from the repository root unless otherwise noted.
 
@@ -166,7 +166,7 @@ Run these from the repository root unless otherwise noted.
 
 For frontend commands, see [frontend/README.md](frontend/README.md). The test suite and reproducible benchmark inputs are under `tests/` and `data/`.
 
-## Docker
+## 🐳 Docker
 
 The Dockerfile builds the dashboard and backend into a non-root runtime image:
 
@@ -177,7 +177,7 @@ docker run --rm -p 8000:8000 voicewarden
 
 The container runs the same seeded demo command as `make run`. The default SQLite database is inside the container; set `YUBI_DATABASE_URL` to use a persistent database.
 
-## Repository layout
+## 📁 Repository layout
 
 ```text
 frontend/                 React, TypeScript, Vite dashboard
